@@ -1,0 +1,10 @@
+@baseUrl = http://localhost:3000
+
+### 1. Filter materi berdasarkan tema (where)
+GET {{baseUrl}}/lessons?theme=Tata Surya
+
+### 2. Filter tema yang belum punya materi (hasil kosong)
+GET {{baseUrl}}/lessons?theme=Galaksi
+
+### 3. Statistik jumlah materi (count)
+GET {{baseUrl}}/lessons/stats
