@@ -113,3 +113,11 @@ body, .app-shell { background: var(--navy, #101827); }
 /* Tombol pintas admin ke halaman belajar */
 .admin-welcome-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 @media (max-width: 640px) { .admin-welcome-actions { width: 100%; } .admin-welcome-actions .button { flex: 1; justify-content: center; } }
+
+/* Pencarian dan pagination materi */
+.search-box { margin: 0 0 16px; }
+.search-input { width: 100%; padding: 12px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: inherit; font: inherit; }
+.search-input:focus { outline: 2px solid #8fa8ff; outline-offset: 2px; }
+.pagination { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 18px; flex-wrap: wrap; }
+.pagination-info { font-size: 12px; color: var(--muted); }
+.pagination .button:disabled { opacity: .45; cursor: not-allowed; }

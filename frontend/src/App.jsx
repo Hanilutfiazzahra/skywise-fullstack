@@ -1,12 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import Header from './components/Header.jsx';
 import LessonForm from './components/LessonForm.jsx';
 import LessonList from './components/LessonList.jsx';
 import Footer from './components/Footer.jsx';
 import { createLesson, deleteLessonById, getLessons, updateLesson } from './services/lessonService.js';
 import { loginUser, registerUser, setAccessToken, setUnauthorizedHandler } from './services/authService.js';
-import GalleryPage from './components/GalleryPage.jsx';
 import { ArrowLeft, BookOpen, Compass, Globe2, LockKeyhole, LogOut, MoonStar, Orbit, ShieldCheck, Sparkles, Star, Sun } from 'lucide-react';
+import useDebounce from './hooks/useDebounce.js';
+import { filterLessons, paginate, toggleBookmarkId } from './utils/lessonUtils.js';
+
+const GalleryPage = lazy(() => import('./components/GalleryPage.jsx'));
+const PER_PAGE = 5;
 
 const funFacts = {
   'solar-intro': 'Kalau Matahari seukuran bola besar, Bumi cuma seperti butiran kecil jika dibandingkan dengannya.',
@@ -68,7 +72,11 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [registerMode, setRegisterMode] = useState(false);
   const [fullName, setFullName] = useState('');
-    useEffect(() => {
+  const [keyword, setKeyword] = useState('');
+  const [lessonPage, setLessonPage] = useState(1);
+  const debouncedKeyword = useDebounce(keyword, 400);
+
+  useEffect(() => {
     if (loggedIn) {
       getLessons().then(setLessons).catch(() => {});
     }
@@ -82,13 +90,16 @@ export default function App() {
     });
   });
 
-  const visibleLessons = useMemo(() => lessons.filter((lesson) => !selectedTheme || lesson.theme === selectedTheme.title), [lessons, selectedTheme]);
+  const visibleLessons = useMemo(() => filterLessons(lessons, { themeTitle: selectedTheme?.title, keyword: debouncedKeyword }), [lessons, selectedTheme, debouncedKeyword]);
+  const pagedLessons = useMemo(() => paginate(visibleLessons, lessonPage, PER_PAGE), [visibleLessons, lessonPage]);
+
+  useEffect(() => { setLessonPage(1); }, [debouncedKeyword, selectedTheme]);
   const bookmarkedLessons = useMemo(() => lessons.filter((lesson) => bookmarks.includes(lesson.id)), [lessons, bookmarks]);
 
   function toggleBookmark(lesson) {
     if (!loggedIn) { setLoginError('Login diperlukan untuk menyimpan bookmark.'); setPage('admin-login'); return; }
     setBookmarks((current) => {
-      const next = current.includes(lesson.id) ? current.filter((id) => id !== lesson.id) : [...current, lesson.id];
+      const next = toggleBookmarkId(current, lesson.id);
       try { localStorage.setItem(`skywise-bookmarks-${userEmail.toLowerCase()}`, JSON.stringify(next)); } catch {}
       return next;
     });
@@ -135,6 +146,7 @@ export default function App() {
     if (nextPage === 'admin' && !isAdmin) { setLoginError(''); setPage('admin-login'); return; }
     if (nextPage === 'bookmarks' && !loggedIn) { setLoginError('Login diperlukan untuk membuka bookmark.'); setPage('admin-login'); return; }
     setSelectedTheme(null);
+    setKeyword('');
     setPage(nextPage);
   }
   async function login(event) {
@@ -157,7 +169,7 @@ export default function App() {
       setLoginError(error.message);
     }
   }
-    function logout() { setAccessToken(null); setIsAdmin(false); setLoggedIn(false); setUserEmail(''); setUsername(''); setPassword(''); setPage('home'); }
+  function logout() { setAccessToken(null); setIsAdmin(false); setLoggedIn(false); setUserEmail(''); setUsername(''); setPassword(''); setPage('home'); }
 
   return <div className={`app-shell ${lightTheme ? "theme-light" : "theme-dark"}`}><div className="starfield" aria-hidden="true" />
     <Header page={page} isAdmin={isAdmin} loggedIn={loggedIn} onNavigate={goTo} onLogout={logout} lightTheme={lightTheme} onToggleTheme={() => setLightTheme((v) => !v)} />
@@ -174,21 +186,23 @@ export default function App() {
         </section>
       </>}
       {page === 'lessons' && <>
-        <button className="back-link" onClick={() => { setSelectedTheme(null); setPage('home'); }}><ArrowLeft size={16}/> Kembali ke Beranda</button>
+        <button className="back-link" onClick={() => { setSelectedTheme(null); setKeyword(''); setPage('home'); }}><ArrowLeft size={16}/> Kembali ke Beranda</button>
         <PageHeading eyebrow="PERPUSTAKAAN SKYWISE" title={selectedTheme?.title || 'Daftar Materi Pembelajaran'} description={selectedTheme?.description || 'Temukan materi untuk memulai perjalanan belajar astronomi.'}/>
-        <LessonList lessons={visibleLessons} view="user" onSelect={(lesson) => { setSelectedLesson(lesson); setPage('detail'); }}/>
+        <div className="search-box"><input className="search-input" type="search" value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Cari materi..." aria-label="Cari materi"/></div>
+        <LessonList lessons={pagedLessons.items} total={visibleLessons.length} startIndex={(pagedLessons.page - 1) * PER_PAGE} view="user" onSelect={(lesson) => { setSelectedLesson(lesson); setPage('detail'); }}/>
+        {pagedLessons.totalPages > 1 && <div className="pagination"><button className="button button-quiet" type="button" disabled={pagedLessons.page === 1} onClick={() => setLessonPage(pagedLessons.page - 1)}>← Sebelumnya</button><span className="pagination-info">Halaman {pagedLessons.page} dari {pagedLessons.totalPages}</span><button className="button button-quiet" type="button" disabled={pagedLessons.page === pagedLessons.totalPages} onClick={() => setLessonPage(pagedLessons.page + 1)}>Berikutnya →</button></div>}
       </>}
       {page === 'bookmarks' && <>
         <button className="back-link" onClick={() => setPage('home')}><ArrowLeft size={16}/> Kembali ke Beranda</button>
         <PageHeading eyebrow="MATERI TERSIMPAN" title="Bookmark Saya" description="Materi yang kamu simpan supaya gampang dibaca lagi."/>
         <LessonList lessons={bookmarkedLessons} view="user" onSelect={(lesson) => { setSelectedLesson(lesson); setPage('detail'); }}/>
       </>}
-      {page === 'gallery' && <GalleryPage />}
+      {page === 'gallery' && <Suspense fallback={<div className="gallery-status">Memuat galeri...</div>}><GalleryPage /></Suspense>}
       {page === 'detail' && <>
         <button className="back-link" onClick={() => setPage('lessons')}><ArrowLeft size={16}/> Kembali ke Daftar Materi</button>
         {selectedLesson ? <article className="panel detail-panel"><div className="lesson-symbol detail-symbol">{selectedLesson.icon || '📘'}</div><div className="section-kicker">{selectedLesson.theme}</div><h1>{selectedLesson.title}</h1><p>{selectedLesson.description}</p><div className="detail-bookmark-action"><button className="button button-quiet" onClick={() => toggleBookmark(selectedLesson)}>{bookmarks.includes(selectedLesson.id) ? '★ Hapus dari Bookmark' : '☆ Simpan Bookmark'}</button>{!loggedIn && <span>Login diperlukan untuk menyimpan materi.</span>}</div><div className="detail-content"><div className="section-kicker">MATERI SINGKAT</div><h2>Yang perlu kamu ketahui</h2><p>{selectedLesson.content || selectedLesson.description}</p></div><div className="fun-fact-box"><div className="fun-fact-icon">💡</div><div><div className="fun-fact-label">TAHUKAH KAMU?</div><h2>Fakta kecil, wawasan baru</h2><p>{selectedLesson.funFact || funFacts[selectedLesson.id] || 'Alam semesta menyimpan banyak hal menarik. Coba cari tahu fakta lain tentang topik ini!'}</p></div></div><div className="think-box"><span>🧭</span><div><b>Yuk, eksplorasi lagi</b><p>{lessonExtras[selectedLesson.id]?.explore || 'Coba cari hubungan materi ini dengan hal-hal yang kamu lihat di langit.'}</p></div></div></article> : <div className="panel empty-state"><h3>Belum ada materi untuk dibuka</h3><p>Pilih materi dari daftar setelah tersedia.</p></div>}
       </>}
-            {page === 'admin-login' && <section className="login-layout"><div className="login-aside"><div className="login-mark"><img src="/assets/images/skywise-logo-modern.png" alt="Skywise"/></div><div className="eyebrow"><ShieldCheck size={14}/> AKUN SKYWISE</div><h1>Belajar bersama,<br/><span>jelajahi kemungkinan.</span></h1><p>Masuk sebagai pengguna untuk menjelajahi materi, atau admin untuk mengelola perpustakaan.</p></div>
+      {page === 'admin-login' && <section className="login-layout"><div className="login-aside"><div className="login-mark"><img src="/assets/images/skywise-logo-modern.png" alt="Skywise" width="420" height="163"/></div><div className="eyebrow"><ShieldCheck size={14}/> AKUN SKYWISE</div><h1>Belajar bersama,<br/><span>jelajahi kemungkinan.</span></h1><p>Masuk sebagai pengguna untuk menjelajahi materi, atau admin untuk mengelola perpustakaan.</p></div>
         <form className="panel login-panel" onSubmit={login}>
           <div className="panel-heading"><div className="panel-heading-icon"><LockKeyhole size={20}/></div><div><h2>{registerMode ? 'Daftar Akun Skywise' : 'Login Skywise'}</h2><p>{registerMode ? 'Buat akun baru untuk menjelajahi materi.' : 'Masuk dengan email dan password akunmu.'}</p></div></div>
           {registerMode && <label className="field"><span>Nama</span><input type="text" value={fullName} onChange={(e)=>setFullName(e.target.value)} placeholder="Nama lengkap" minLength={2} required/></label>}
