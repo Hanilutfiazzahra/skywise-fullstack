@@ -51,3 +51,10 @@ export function updateLesson(id, lesson) {
 export function deleteLessonById(id) {
   return request(`/lessons/${id}`, { method: 'DELETE' });
 }
+
+export function generateLessonDraft(topic) {
+  return request('/ai/lesson-draft', {
+    method: 'POST',
+    body: JSON.stringify({ topic }),
+  });
+}

@@ -121,3 +121,24 @@ body, .app-shell { background: var(--navy, #101827); }
 .pagination { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 18px; flex-wrap: wrap; }
 .pagination-info { font-size: 12px; color: var(--muted); }
 .pagination .button:disabled { opacity: .45; cursor: not-allowed; }
+
+
+.ai-box {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 18px;
+  border: 1px dashed rgba(96, 165, 250, 0.6);
+  border-radius: 14px;
+  background: rgba(37, 99, 235, 0.08);
+}
+
+.ai-note {
+  margin: 0;
+  color: #93c5fd;
+  font-size: 0.9rem;
+}
+
+.theme-light .ai-note {
+  color: #1d4ed8;
+}
