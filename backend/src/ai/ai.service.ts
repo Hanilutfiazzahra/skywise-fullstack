@@ -6,7 +6,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DAFTAR_TEMA, normalizeLessonDraft } from './normalize-lesson-draft';
+import { DAFTAR_TEMA, normalizeLessonDraft } from './normalize-lesson-draft.js';
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const MODEL = 'openai/gpt-oss-20b';

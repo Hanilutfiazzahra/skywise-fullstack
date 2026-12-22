@@ -1,4 +1,4 @@
-import { Lesson } from './entities/lesson.entity';
+import { Lesson } from './entities/lesson.entity.js';
 
 export const seedLessons: Lesson[] = [
   {
