@@ -5,18 +5,25 @@ const lessons = require('./lessons.seed.json');
 const prisma = new PrismaClient();
 
 async function seedAdmin() {
-  const password = await bcrypt.hash('skywise123', 10);
+  const email = process.env.ADMIN_EMAIL || 'admin@skywise.id';
+  const passwordAsli = process.env.ADMIN_PASSWORD;
+
+  if (!passwordAsli || passwordAsli.length < 8) {
+    throw new Error('ADMIN_PASSWORD belum diatur atau kurang dari 8 karakter.');
+  }
+
+  const password = await bcrypt.hash(passwordAsli, 10);
   await prisma.user.upsert({
-    where: { email: 'admin@skywise.id' },
+    where: { email },
     update: {},
     create: {
       name: 'Admin Skywise',
-      email: 'admin@skywise.id',
+      email,
       password,
       role: 'ADMIN',
     },
   });
-  console.log('Akun admin siap: admin@skywise.id');
+  console.log(`Akun admin siap: ${email}`);
 }
 
 async function seedLessons() {
